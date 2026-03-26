@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Remix: Massive Multiplayer Laser Tag</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #0a0a0f;
+      color: #fff;
+      overflow: hidden;
+    }
+    
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+    
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+    }
+    
+    canvas {
+      display: block;
+    }
+    
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    
+    #health-bar {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      width: 200px;
+      height: 24px;
+      background: rgba(0,0,0,0.7);
+      border: 2px solid #00ff88;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    
+    #health-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #00ff88, #00cc66);
+      transition: width 0.2s;
+    }
+    
+    #health-text {
+      position: absolute;
+      width: 100%;
+      text-align: center;
+      line-height: 24px;
+      font-weight: bold;
+      text-shadow: 0 0 4px #000;
+    }
+    
+    #score-display {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      font-size: 24px;
+      font-weight: bold;
+      text-shadow: 0 0 10px #000;
+    }
+    
+    #team-scores {
+      display: flex;
+      gap: 40px;
+    }
+    
+    #red-score { color: #ff4444; }
+    #blue-score { color: #4444ff; }
+    
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 30px;
+      height: 30px;
+      pointer-events: none;
+    }
+    
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255,255,255,0.8);
+    }
+    
+    #crosshair::before {
+      width: 2px;
+      height: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    
+    #crosshair::after {
+      height: 2px;
+      width: 100%;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    
+    /* Kill feed */
+    #kill-feed {
+      position: absolute;
+      top: 80px;
+      right: 20px;
+      width: 300px;
+      font-size: 14px;
+    }
+    
+    .kill-entry {
+      background: rgba(0,0,0,0.6);
+      padding: 8px 12px;
+      margin-bottom: 4px;
+      border-radius: 4px;
+      animation: fadeIn 0.3s;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateX(20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    
+    .kill-entry .killer { color: #ff8844; }
+    .kill-entry .victim { color: #4488ff; }
+    .kill-entry .weapon { color: #ffff44; }
+    
+    /* Power-up indicator */
+    #powerup-indicator {
+      position: absolute;
+      bottom: 60px;
+      left: 20px;
+      display: flex;
+      gap: 8px;
+    }
+    
+    .powerup-active {
+      background: rgba(255,255,0,0.3);
+      border: 2px solid #ffff00;
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    
+    /* Minimap */
+    #minimap {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 180px;
+      height: 180px;
+      background: rgba(0,0,0,0.7);
+      border: 2px solid #333;
+      border-radius: 8px;
+    }
+    
+    /* Lobby UI */
+    #lobby-ui {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #0a0a1a 0%, #1a0a2a 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    
+    #lobby-ui.hidden { display: none; }
+    
+    #game-title {
+      font-size: 64px;
+      font-weight: bold;
+      background: linear-gradient(90deg, #ff0080, #00ffff, #ff0080);
+      background-size: 200% 100%;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: gradientShift 3s infinite;
+    }
+    
+    @keyframes gradientShift {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+    
+    #player-name-input {
+      margin-top: 40px;
+      padding: 16px 32px;
+      font-size: 24px;
+      background: rgba(255,255,255,0.1);
+      border: 2px solid #00ffff;
+      border-radius: 8px;
+      color: #fff;
+      text-align: center;
+      width: 300px;
+    }
+    
+    #player-name-input::placeholder {
+      color: rgba(255,255,255,0.4);
+    }
+    
+    .mode-select {
+      margin-top: 30px;
+      display: flex;
+      gap: 20px;
+    }
+    
+    .mode-btn {
+      padding: 16px 32px;
+      font-size: 18px;
+      background: rgba(0,255,255,0.1);
+      border: 2px solid #00ffff;
+      border-radius: 8px;
+      color: #00ffff;
+      cursor: pointer;
+      transition: all 0.2s;
+      pointer-events: auto;
+    }
+    
+    .mode-btn:hover, .mode-btn.selected {
+      background: #00ffff;
+      color: #0a0a0f;
+    }
+    
+    #start-btn {
+      margin-top: 40px;
+      padding: 20px 60px;
+      font-size: 24px;
+      background: linear-gradient(90deg, #ff0080, #ff4400);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.2s;
+      pointer-events: auto;
+      font-weight: bold;
+    }
+    
+    #start-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 30px rgba(255,0,128,0.5);
+    }
+    
+    /* Chat */
+    #chat-container {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      width: 300px;
+    }
+    
+    #chat-messages {
+      height: 150px;
+      overflow-y: auto;
+      background: rgba(0,0,0,0.5);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    
+    .chat-message {
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+    
+    .chat-message .name { color: #00ffff; font-weight: bold; }
+    .chat-message .text { color: #ddd; }
+    
+    #chat-input {
+      width: 100%;
+      padding: 10px;
+      background: rgba(0,0,0,0.7);
+      border: 1px solid #333;
+      border-radius: 4px;
+      color: #fff;
+      font-size: 14px;
+      pointer-events: auto;
+    }
+    
+    /* Nan Commentary */
+    #nan-commentary {
+      position: absolute;
+      bottom: 150px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      font-size: 28px;
+      font-weight: bold;
+      color: #ffff00;
+      text-shadow: 0 0 20px #ffff00, 0 0 40px #ff8800;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    
+    #nan-commentary.show {
+      opacity: 1;
+      animation: nanFloat 3s forwards;
+    }
+    
+    @keyframes nanFloat {
+      0% { opacity: 0; transform: translateX(-50%) translateY(20px); }
+      10% { opacity: 1; transform: translateX(-50%) translateY(0); }
+      80% { opacity: 1; }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+    }
+    
+    /* Loading */
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 32px;
+      color: #00ffff;
+    }
+    
+    #loading.hidden { display: none; }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+      #minimap { display: none; }
+      #health-bar { width: 150px; }
+      #chat-container { width: 200px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div id="canvas-container"></div>
+    
+    <!-- HUD -->
+    <div id="hud">
+      <div id="crosshair"></div>
+      
+      <div id="score-display">
+        <div id="team-scores">
+          <span id="red-score">RED: 0</span>
+          <span id="time-remaining">10:00</span>
+          <span id="blue-score">BLUE: 0</span>
+        </div>
+      </div>
+      
+      <div id="health-bar">
+        <div id="health-fill" style="width: 100%"></div>
+        <div id="health-text">3 HP</div>
+      </div>
+      
+      <div id="powerup-indicator"></div>
+      
+      <div id="minimap"></div>
+      
+      <div id="kill-feed"></div>
+      
+      <div id="chat-container">
+        <div id="chat-messages"></div>
+        <input type="text" id="chat-input" placeholder="Press Enter to chat...">
+      </div>
+      
+      <div id="nan-commentary"></div>
+    </div>
+    
+    <!-- Lobby -->
+    <div id="lobby-ui">
+      <h1 id="game-title">REMIX: LASER TAG</h1>
+      <p style="margin-top: 20px; color: #888;">Massive Multiplayer Browser-Based Combat</p>
+      
+      <input type="text" id="player-name-input" placeholder="Enter your name..." maxlength="20">
+      
+      <div class="mode-select">
+        <button class="mode-btn selected" data-mode="tdm">Team Deathmatch</button>
+        <button class="mode-btn" data-mode="domination">Domination</button>
+        <button class="mode-btn" data-mode="ctf">Capture The Flag</button>
+      </div>
+      
+      <button id="start-btn">FIND MATCH</button>
+      
+      <p style="margin-top: 40px; color: #666; font-size: 14px;">
+        WASD to move | Mouse to aim | Click to shoot | E for ability | Shift to sprint
+      </p>
+    </div>
+    
+    <div id="loading">LOADING...</div>
+  </div>
+  
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

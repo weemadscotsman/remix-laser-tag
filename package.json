@@ -1,0 +1,30 @@
+{
+  "name": "remix-laser-tag",
+  "version": "1.0.0",
+  "description": "Remix: Massive Multiplayer Browser-Based Laser Tag",
+  "main": "server/src/index.ts",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "server": "cd server && npm run dev",
+    "client": "cd client && npm run dev",
+    "build": "npm run build:server && npm run build:client",
+    "build:server": "cd server && npm run build",
+    "build:client": "cd client && npm run build",
+    "start": "cd server && npm start",
+    "deploy": "npm run build && npm run deploy:client",
+    "deploy:client": "netlify deploy --prod --dir=client/dist"
+  },
+  "keywords": [
+    "laser-tag",
+    "multiplayer",
+    "game",
+    "threejs",
+    "websocket"
+  ],
+  "author": "Teddy",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
